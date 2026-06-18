@@ -40,7 +40,11 @@ export class HttpClient {
     }
 
     if (res.ok) {
-      return (await res.json()) as T;
+      try {
+        return (await res.json()) as T;
+      } catch {
+        throw new ApiError("glados.sh returned a response that could not be parsed as JSON.");
+      }
     }
     throw this.mapError(res.status);
   }

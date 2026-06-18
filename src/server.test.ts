@@ -8,4 +8,9 @@ describe("createServer", () => {
     // McpServer exposes a connect method used to attach a transport.
     expect(typeof (server as any).connect).toBe("function");
   });
+
+  it("registers all tools without throwing", () => {
+    const cfg = { apiUrl: "https://glados.sh", apiToken: "gmcp_x" };
+    expect(() => createServer(cfg)).not.toThrow();
+  });
 });

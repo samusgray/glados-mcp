@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { HttpClient, ApiError } from "./http.js";
 
 function mockFetch(status: number, body: unknown) {
@@ -80,6 +80,8 @@ describe("HttpClient", () => {
     const c = new HttpClient("https://glados.sh", "t");
     await expect(c.request("GET", "/api/mcp/tasks/get", { query: { id: "x" } }))
       .rejects.toThrow(/Not found/);
+    await expect(c.request("GET", "/api/mcp/tasks/get", { query: { id: "x" } }))
+      .rejects.toMatchObject({ status: 404 });
   });
 
   it("maps a network failure to a connection ApiError", async () => {
@@ -87,6 +89,39 @@ describe("HttpClient", () => {
     const c = new HttpClient("https://glados.sh", "t");
     await expect(c.request("GET", "/api/mcp/tasks/boards")).rejects.toThrow(
       /Could not reach glados\.sh/,
+    );
+  });
+
+  it("omits empty-string query params from the URL", async () => {
+    const f = mockFetch(200, []);
+    globalThis.fetch = f as unknown as typeof fetch;
+    const c = new HttpClient("https://glados.sh", "t");
+
+    await c.request("GET", "/api/mcp/tasks", {
+      query: { boardId: "", status: "qa" },
+    });
+
+    expect(f.mock.calls[0][0]).toBe("https://glados.sh/api/mcp/tasks?status=qa");
+  });
+
+  it("maps a generic non-2xx to an ApiError carrying the status", async () => {
+    globalThis.fetch = mockFetch(500, { error: "Server Error" }) as unknown as typeof fetch;
+    const c = new HttpClient("https://glados.sh", "t");
+    await expect(c.request("GET", "/api/mcp/tasks/boards")).rejects.toMatchObject({
+      status: 500,
+    });
+    await expect(c.request("GET", "/api/mcp/tasks/boards")).rejects.toThrow(/HTTP 500/);
+  });
+
+  it("maps a non-JSON 2xx body to a friendly ApiError", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => { throw new SyntaxError("Unexpected token"); },
+    } as unknown as Response) as unknown as typeof fetch;
+    const c = new HttpClient("https://glados.sh", "t");
+    await expect(c.request("GET", "/api/mcp/tasks/boards")).rejects.toThrow(
+      /could not be parsed as JSON/,
     );
   });
 });
