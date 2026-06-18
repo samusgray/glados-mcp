@@ -12,7 +12,11 @@ export function createServer(config: Config): McpServer {
   const tasks = new TasksClient(http);
 
   for (const tool of buildTaskTools(tasks)) {
-    server.tool(tool.name, tool.description, tool.schema, tool.handler);
+    server.registerTool(
+      tool.name,
+      { description: tool.description, inputSchema: tool.schema },
+      tool.handler,
+    );
   }
 
   return server;
